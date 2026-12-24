@@ -1,7 +1,7 @@
 //! Desenho das células em um buffer XRGB8888.
 
 use crate::{
-    font::Atlas,
+    font::{Atlas, Bounds},
     rain::{Cell, MAX_LEVEL},
 };
 
@@ -43,11 +43,20 @@ impl Shadow {
         atlas: &Atlas,
         palette: &Palette,
     ) {
-        for (index, (shown, &cell)) in self.0.iter_mut().zip(cells).enumerate() {
-            if *shown != Some(cell) {
-                *shown = Some(cell);
-                blit(canvas, width, index / rows, index % rows, cell, atlas, palette);
+        // Linha a linha, para tocar menos páginas de memória do que coluna a coluna.
+        for index in (0..rows).flat_map(|row| (row..cells.len()).step_by(rows)) {
+            let (shown, cell) = (&mut self.0[index], cells[index]);
+            if *shown == Some(cell) {
+                continue;
             }
+            // Fora dos limites do glifo antigo e do novo, a célula já está preta.
+            let area = match *shown {
+                Some(old) => atlas.bounds(old.glyph).union(atlas.bounds(cell.glyph)),
+                None => atlas.cell(),
+            };
+            *shown = Some(cell);
+            let origin = (index / rows * atlas.cell_width, index % rows * atlas.cell_height);
+            blit(canvas, width, origin, area, cell, atlas, palette);
         }
     }
 
@@ -67,23 +76,26 @@ impl Shadow {
     }
 }
 
-/// Copia um glifo para a célula, cortando o que passar das bordas direita e inferior.
+/// Copia a parte `area` de um glifo, cortando o que passar das bordas direita e inferior.
 fn blit(
     canvas: &mut [u8],
     width: usize,
-    column: usize,
-    row: usize,
+    origin: (usize, usize),
+    area: Bounds,
     cell: Cell,
     atlas: &Atlas,
     palette: &Palette,
 ) {
     let colors = &palette.0[usize::from(cell.level)];
-    let left = column * atlas.cell_width;
-    let visible = atlas.cell_width.min(width - left);
-    let lines = canvas.chunks_exact_mut(width * BYTES_PER_PIXEL).skip(row * atlas.cell_height);
-    for (line, mask) in lines.zip(atlas.glyph(cell.glyph).chunks_exact(atlas.cell_width)) {
-        let (pixels, _) = line[left * BYTES_PER_PIXEL..].as_chunks_mut::<BYTES_PER_PIXEL>();
-        for (pixel, &alpha) in pixels[..visible].iter_mut().zip(mask) {
+    let (left, right) = (origin.0 + area.left, (origin.0 + area.right).min(width));
+    if left >= right {
+        return;
+    }
+    let lines = canvas.chunks_exact_mut(width * BYTES_PER_PIXEL).skip(origin.1 + area.top);
+    let masks = atlas.glyph(cell.glyph).chunks_exact(atlas.cell_width);
+    for (line, mask) in lines.zip(masks.take(area.bottom).skip(area.top)) {
+        let (pixels, _) = line.as_chunks_mut::<BYTES_PER_PIXEL>();
+        for (pixel, &alpha) in pixels[left..right].iter_mut().zip(&mask[area.left..]) {
             *pixel = colors[usize::from(alpha)];
         }
     }
@@ -103,7 +115,7 @@ mod tests {
             let [_, r, g, b] = u32::from_ne_bytes(color).to_be_bytes();
             assert!(r == g && g == b);
         }
-        assert_eq!(u32::from_ne_bytes(palette.0[15][255]), 0xffff_ffff);
+        assert_eq!(u32::from_ne_bytes(palette.0[usize::from(MAX_LEVEL)][255]), 0xffff_ffff);
         assert_eq!(u32::from_ne_bytes(palette.0[0][255]), 0xff00_0000);
     }
 
@@ -119,6 +131,34 @@ mod tests {
             let lit = i % 6 >= 4 && i / 6 >= 4;
             let expected = if lit { 0xffff_ffff } else { 0xff00_0000 };
             assert_eq!(u32::from_ne_bytes(pixel), expected, "pixel {i}");
+        }
+    }
+
+    #[test]
+    fn partial_repaint_matches_a_full_one() {
+        let source = crate::font::FontSource::locate(None).unwrap();
+        let (atlas, palette) = (Atlas::new(&source, 18.0).unwrap(), Palette::new([255; 3]));
+        let (width, height) = (200_usize, 150_usize);
+        let (columns, rows) =
+            (width.div_ceil(atlas.cell_width), height.div_ceil(atlas.cell_height));
+        let mut rain =
+            crate::rain::Rain::new(columns, rows, atlas.glyphs(), 1.0, fastrand::Rng::with_seed(3));
+
+        let mut reused = vec![0; width * height * BYTES_PER_PIXEL];
+        let mut shadow = Shadow::unknown(columns * rows);
+        for _ in 0..500 {
+            rain.advance(0.04);
+            shadow.paint(&mut reused, width, rows, rain.cells(), &atlas, &palette);
+            let mut fresh = vec![0; reused.len()];
+            Shadow::unknown(columns * rows).paint(
+                &mut fresh,
+                width,
+                rows,
+                rain.cells(),
+                &atlas,
+                &palette,
+            );
+            assert!(reused == fresh);
         }
     }
 

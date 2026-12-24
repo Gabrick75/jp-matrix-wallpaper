@@ -3,10 +3,10 @@
 use fastrand::Rng;
 
 /// Maior intensidade de uma célula; 0 é o fundo.
-pub const MAX_LEVEL: u8 = 15;
+pub const MAX_LEVEL: u8 = 8;
 
 /// Linhas por segundo.
-const SPEED: (f32, f32) = (5.0, 18.0);
+const SPEED: (f32, f32) = (4.0, 14.0);
 /// Comprimento do rastro em relação à altura da tela.
 const TRAIL: (f32, f32) = (0.2, 0.8);
 /// Trocas por segundo de cada caractere visível.

@@ -1,0 +1,23 @@
+[package]
+name = "jp-matrix-wallpaper"
+version = "0.1.0"
+edition = "2024"
+description = "Papel de parede animado de chuva de caracteres japoneses para Wayland"
+
+[[bin]]
+name = "matrix-wallpaper"
+path = "src/main.rs"
+
+[dependencies]
+smithay-client-toolkit = { version = "0.20.0", default-features = false, features = ["calloop"] }
+wayland-client = "0.31.15"
+calloop = { version = "0.14.4", features = ["signals"] }
+calloop-wayland-source = "0.4.1"
+ab_glyph = "0.2.32"
+fastrand = "2.5"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"

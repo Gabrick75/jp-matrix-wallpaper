@@ -1,5 +1,6 @@
 mod config;
 mod font;
+mod rain;
 
 use std::process::ExitCode;
 

@@ -81,13 +81,10 @@ fn number<T>(name: &str, text: &str, range: RangeInclusive<T>) -> Result<T, Stri
 where
     T: FromStr + PartialOrd + Display,
 {
-    text.parse()
-        .ok()
-        .filter(|value| range.contains(value))
-        .ok_or_else(|| {
-            let (min, max) = (range.start(), range.end());
-            format!("{name}: use um número de {min} a {max}, não \"{text}\"")
-        })
+    text.parse().ok().filter(|value| range.contains(value)).ok_or_else(|| {
+        let (min, max) = (range.start(), range.end());
+        format!("{name}: use um número de {min} a {max}, não \"{text}\"")
+    })
 }
 
 fn color(text: &str) -> Result<[u8; 3], String> {
@@ -100,11 +97,7 @@ fn color(text: &str) -> Result<[u8; 3], String> {
 }
 
 fn list(text: &str) -> Vec<String> {
-    text.split(',')
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .map(str::to_owned)
-        .collect()
+    text.split(',').map(str::trim).filter(|name| !name.is_empty()).map(str::to_owned).collect()
 }
 
 #[cfg(test)]

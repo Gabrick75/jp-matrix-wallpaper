@@ -39,9 +39,9 @@ You need:
 - Rust 1.88 or newer
 - a font with katakana; Noto Sans CJK is found automatically through `fc-match`
 
-From the project folder:
-
 ```sh
+git clone https://github.com/Gabrick75/jp-matrix-wallpaper.git
+cd jp-matrix-wallpaper
 cargo build --release
 install -Dm755 target/release/matrix-wallpaper ~/.local/bin/matrix-wallpaper
 matrix-wallpaper
@@ -100,3 +100,7 @@ Exec=/home/you/.local/bin/matrix-wallpaper
 Run the tests with `cargo test`.
 
 </details>
+
+## License
+
+Released under the [MIT License](LICENSE).

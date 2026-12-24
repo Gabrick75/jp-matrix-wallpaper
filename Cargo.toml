@@ -2,6 +2,8 @@
 name = "jp-matrix-wallpaper"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/Gabrick75/jp-matrix-wallpaper"
 description = "Papel de parede animado de chuva de caracteres japoneses para Wayland"
 
 [[bin]]

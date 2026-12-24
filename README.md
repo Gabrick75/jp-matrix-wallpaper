@@ -23,6 +23,7 @@ No GPU, no browser, no video loop.
 - **Pure monochrome.** White katakana and digits fade into black. Prefer another color? It's one flag away.
 - **Light on the CPU.** About **1.7% of one core** for a 1920×1200 surface at 24 fps, measured on a Ryzen 5 PRO 4650U.
 - **Multi-monitor.** Each output gets its own rain, with hotplug and fractional scaling support.
+- **On the lock screen too.** On recent COSMIC versions, the rain keeps falling behind the password prompt.
 - **Out of the way.** It sits on the background layer and ignores mouse and keyboard input.
 
 ## Screenshot

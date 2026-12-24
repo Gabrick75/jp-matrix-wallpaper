@@ -15,6 +15,7 @@ smithay-client-toolkit = { version = "0.20.0", default-features = false, feature
 wayland-client = "0.31.15"
 calloop = { version = "0.14.4", features = ["signals"] }
 calloop-wayland-source = "0.4.1"
+cosmic-protocols = { git = "https://github.com/pop-os/cosmic-protocols", rev = "7410f60f26c711ee4b69e42453cb913fbfeb1922", default-features = false, features = ["client"] }
 ab_glyph = "0.2.32"
 fastrand = "2.5"
 

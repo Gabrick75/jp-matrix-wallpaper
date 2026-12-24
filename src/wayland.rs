@@ -12,6 +12,7 @@ use calloop::{
     timer::{TimeoutAction, Timer},
 };
 use calloop_wayland_source::WaylandSource;
+use cosmic_protocols::session_lock_layer::v1::client::cosmic_session_lock_layer_manager_v1::CosmicSessionLockLayerManagerV1;
 use fastrand::Rng;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState, Region},
@@ -30,7 +31,7 @@ use smithay_client_toolkit::{
         WaylandSurface,
         wlr_layer::{
             Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
-            LayerSurfaceConfigure,
+            LayerSurfaceConfigure, SurfaceKind,
         },
     },
     shm::{
@@ -82,6 +83,7 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
             .ok()
             .zip(globals.bind(&qh, 1..=1, ()).ok())
             .map(|(viewporter, fractional)| Scaling { viewporter, fractional }),
+        lock_screen: globals.bind(&qh, 1..=1, ()).ok(),
         handle: event_loop.handle(),
         interval: Duration::from_secs(1) / config.fps,
         palette: Palette::new(config.color),
@@ -108,6 +110,8 @@ struct App {
     shm: Shm,
     /// Ausente se o compositor só oferecer escala inteira.
     scaling: Option<Scaling>,
+    /// Extensão do COSMIC que mantém a camada visível com a sessão bloqueada.
+    lock_screen: Option<CosmicSessionLockLayerManagerV1>,
     handle: LoopHandle<'static, App>,
     interval: Duration,
     palette: Palette,
@@ -283,6 +287,10 @@ impl Wallpaper {
         layer.set_anchor(Anchor::all());
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        // Sem este pedido, o bloqueio esconde a camada e só o papel de parede do sistema aparece.
+        if let (Some(manager), SurfaceKind::Wlr(surface)) = (&app.lock_screen, layer.kind()) {
+            manager.set_show_on_lock(surface);
+        }
         layer.commit();
 
         let now = Instant::now();
@@ -517,6 +525,7 @@ delegate_output!(App);
 delegate_registry!(App);
 delegate_shm!(App);
 delegate_noop!(App: WpFractionalScaleManagerV1);
+delegate_noop!(App: CosmicSessionLockLayerManagerV1);
 delegate_noop!(App: WpViewporter);
 delegate_noop!(App: WpViewport);
 

@@ -1,33 +1,102 @@
-# jp-matrix-wallpaper
+<div align="center">
 
-Papel de parede animado de chuva de katakana e números, em branco sobre preto, para
-compositores Wayland com `wlr-layer-shell` (como o COSMIC). Renderiza em software, em
-todos os monitores, redesenhando apenas o que muda.
+# 雨 jp-matrix-wallpaper
 
-## Instalação
+**Japanese digital rain, falling quietly behind your windows.**
+
+A live wallpaper for Wayland, written from scratch in Rust.<br>
+No GPU, no browser, no video loop.
+
+![Rust](https://img.shields.io/badge/Rust-2024-white?style=flat-square&logo=rust&labelColor=black)
+![Wayland](https://img.shields.io/badge/Wayland-layer--shell-white?style=flat-square&logo=wayland&labelColor=black)
+![COSMIC](https://img.shields.io/badge/Desktop-COSMIC-white?style=flat-square&labelColor=black)
+
+<a href="media/WallpaperVideo.mp4"><img src="media/demo.gif" alt="White katakana and digits raining down a black COSMIC desktop" width="800"></a>
+
+<sub>Click the animation for the full video.</sub>
+
+</div>
+
+## Highlights
+
+- **Never the same twice.** Every column gets its own random speed, length and characters, and glyphs keep changing as they fall.
+- **Pure monochrome.** White katakana and digits fade into black. Prefer another color? It's one flag away.
+- **Light on the CPU.** About **1.7% of one core** for a 1920×1200 surface at 24 fps, measured on a Ryzen 5 PRO 4650U.
+- **Multi-monitor.** Each output gets its own rain, with hotplug and fractional scaling support.
+- **Out of the way.** It sits on the background layer and ignores mouse and keyboard input.
+
+## Screenshot
+
+<div align="center">
+<img src="media/WallpaperImage.png" alt="Wallpaper running on the COSMIC desktop, below the top panel" width="800">
+</div>
+
+## Getting started
+
+You need:
+
+- a Wayland compositor with `wlr-layer-shell` (tested on COSMIC, Pop!_OS 24.04)
+- Rust 1.88 or newer
+- a font with katakana; Noto Sans CJK is found automatically through `fc-match`
+
+From the project folder:
 
 ```sh
 cargo build --release
 install -Dm755 target/release/matrix-wallpaper ~/.local/bin/matrix-wallpaper
+matrix-wallpaper
 ```
 
-Requer uma fonte com katakana. Por padrão, usa a Noto Sans CJK encontrada por `fc-match`.
+Press `Ctrl+C` to stop it, or run `pkill -x matrix-wallpape` if it is in the background
+(Linux truncates process names to 15 characters).
 
-## Uso
+## Make it yours
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--fps <N>` | Frames per second, 1 to 240 | `24` |
+| `--font-size <PX>` | Character size in logical pixels, 6 to 200 | `18` |
+| `--color <HEX>` | Color of the rain, as `RRGGBB` | `ffffff` |
+| `--density <D>` | Fraction of active columns, 0.01 to 1 | `0.9` |
+| `--font <FILE>` | Custom TTF, OTF or TTC font | Noto Sans CJK |
+| `--outputs <LIST>` | Comma-separated monitor names | all |
 
 ```sh
-matrix-wallpaper
-matrix-wallpaper --fps 30 --font-size 22 --outputs eDP-1,HDMI-A-1
+# A light drizzle of large characters
+matrix-wallpaper --density 0.3 --font-size 32
+
+# The classic green, on a single monitor
+matrix-wallpaper --color 00ff66 --outputs HDMI-A-1
 ```
 
-| Opção | Descrição | Padrão |
-| --- | --- | --- |
-| `--fps <N>` | Quadros por segundo (1 a 240) | `24` |
-| `--font-size <PX>` | Tamanho da fonte em pixels lógicos (6 a 200) | `18` |
-| `--color <HEX>` | Cor única dos caracteres (`RRGGBB`) | `ffffff` |
-| `--density <D>` | Fração das colunas ativas (0.01 a 1) | `0.9` |
-| `--font <ARQUIVO>` | Fonte TTF, OTF ou TTC | Noto Sans CJK |
-| `--outputs <LISTA>` | Monitores separados por vírgula | todos |
+## Start on login
 
-Para encerrar, use `Ctrl+C` ou `pkill -x matrix-wallpape` (o Linux corta o
-nome do processo em 15 caracteres).
+Save this as `~/.config/autostart/matrix-wallpaper.desktop`, with your own path in `Exec`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Matrix Wallpaper
+Exec=/home/you/.local/bin/matrix-wallpaper
+```
+
+## How it stays light
+
+1. **Glyphs are rasterized once** per output scale and kept in a small atlas.
+2. **Only changed characters are redrawn**, and only the area their ink covers.
+3. **The compositor sets the pace.** A new frame is drawn only after Wayland asks for one, so nothing is rendered while the compositor stops requesting frames.
+
+<details>
+<summary><b>Source layout</b></summary>
+
+| File | Role |
+| --- | --- |
+| [`config.rs`](src/config.rs) | Command-line options |
+| [`font.rs`](src/font.rs) | Font lookup and glyph atlas |
+| [`rain.rs`](src/rain.rs) | Rain simulation, independent of Wayland |
+| [`render.rs`](src/render.rs) | Software drawing and damage tracking |
+| [`wayland.rs`](src/wayland.rs) | Surfaces, scaling, buffers and frame timing |
+
+Run the tests with `cargo test`.
+
+</details>

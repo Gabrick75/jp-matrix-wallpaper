@@ -29,4 +29,5 @@ matrix-wallpaper --fps 30 --font-size 22 --outputs eDP-1,HDMI-A-1
 | `--font <ARQUIVO>` | Fonte TTF, OTF ou TTC | Noto Sans CJK |
 | `--outputs <LISTA>` | Monitores separados por vírgula | todos |
 
-Para encerrar, use `Ctrl+C` ou `pkill -f matrix-wallpaper`.
+Para encerrar, use `Ctrl+C` ou `pkill -x matrix-wallpape` (o Linux corta o
+nome do processo em 15 caracteres).

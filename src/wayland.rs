@@ -56,6 +56,9 @@ const SCALE_ONE: u32 = 120;
 const MAX_BUFFERS: usize = 3;
 /// Evita saltos na animação depois de um período sem quadros.
 const MAX_STEP: Duration = Duration::from_millis(100);
+/// Na mesma camada, a superfície mais nova fica por cima. A espera deixa o papel de parede
+/// do sistema (como o cosmic-bg) criar a dele antes, no login e ao conectar um monitor.
+const COVER_DELAY: Duration = Duration::from_secs(2);
 
 /// Executa até receber SIGINT ou SIGTERM.
 pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
@@ -157,6 +160,23 @@ struct Scene {
 impl App {
     fn find(&mut self, surface: &WlSurface) -> Option<&mut Wallpaper> {
         self.wallpapers.iter_mut().find(|w| w.layer.wl_surface() == surface)
+    }
+
+    /// Cria o papel de parede de um monitor após `COVER_DELAY`, se ele ainda existir.
+    fn cover(&mut self, qh: &QueueHandle<Self>, output: wl_output::WlOutput) {
+        let qh = qh.clone();
+        let result =
+            self.handle.insert_source(Timer::from_duration(COVER_DELAY), move |_, _, app| {
+                let connected = app.outputs.outputs().any(|o| o == output);
+                if connected && !app.wallpapers.iter().any(|w| w.output == output) {
+                    let wallpaper = Wallpaper::new(app, &qh, output.clone());
+                    app.wallpapers.push(wallpaper);
+                }
+                TimeoutAction::Drop
+            });
+        if let Err(error) = result {
+            eprintln!("matrix-wallpaper: {error}");
+        }
     }
 
     fn atlas(&mut self, scale: u32) -> Result<Rc<Atlas>, String> {
@@ -365,8 +385,12 @@ fn physical(logical: u32, scale: u32) -> usize {
 }
 
 impl LayerShellHandler for App {
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
-        self.wallpapers.retain(|w| w.layer != *layer);
+    fn closed(&mut self, _: &Connection, qh: &QueueHandle<Self>, layer: &LayerSurface) {
+        if let Some(index) = self.wallpapers.iter().position(|w| w.layer == *layer) {
+            let output = self.wallpapers.remove(index).output.clone();
+            // Se o monitor continuar conectado, a superfície volta.
+            self.cover(qh, output);
+        }
     }
 
     fn configure(
@@ -397,8 +421,7 @@ impl OutputHandler for App {
     fn new_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, output: wl_output::WlOutput) {
         let name = self.outputs.info(&output).and_then(|info| info.name);
         if self.config.wants_output(name.as_deref()) {
-            let wallpaper = Wallpaper::new(self, qh, output);
-            self.wallpapers.push(wallpaper);
+            self.cover(qh, output);
         }
     }
 
